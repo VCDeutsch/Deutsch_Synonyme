@@ -128,13 +128,16 @@ const speakBackBtn = document.getElementById("speak-back");
 
 // Настройки пауз (в миллисекундах)
 const TIMINGS = {
-  betweenSpeechItems: 650, // Пауза между каждым произнесённым элементом (слово -> перевод -> фраза -> перевод)
+  betweenSpeechItems: 650, // Пауза между каждым произнесённым элементом / повтором
   afterResetFlip: 750, // Пауза после возврата карточки на лицевую сторону в авторежиме
   beforeFlip: 1200, // Пауза после завершения озвучки лицевой стороны перед переворотом
   flipAnimation: 900, // Время проигрывания 3D-анимации переворота карточки
   afterFlipBeforeSpeak: 700, // Пауза после переворота перед началом озвучки обратной стороны
   beforeNextCard: 1300, // Пауза после озвучки обратной стороны перед переходом к следующей карточке
 };
+
+// Сколько раз повторять немецкие слова и предложения; русские произносятся 1 раз
+const REPEAT_COUNT = 2;
 
 // Скорость речи для немецкого и русского языков (1.0 — обычная скорость)
 const SPEECH_RATES = {
@@ -471,11 +474,53 @@ function speakSinglePhrase(
 }
 
 /**
- * Озвучивает одну сторону карточки в строгом порядке с паузами между элементами:
- * 1) Немецкое слово
- * 2) Русский перевод слова
- * 3) Немецкое предложение
- * 4) Русский перевод предложения
+ * Произносит одну фразу заданное число раз (times) с одинаковой паузой betweenSpeechItems.
+ */
+async function speakRepeatedPhrase(
+  text,
+  lang,
+  rate,
+  expectedAutoToken = null,
+  expectedSpeechToken = null,
+  times = 1,
+) {
+  const isStillValid = () => {
+    if (expectedAutoToken !== null && expectedAutoToken !== autoToken)
+      return false;
+    if (expectedSpeechToken !== null && expectedSpeechToken !== speechToken)
+      return false;
+    return true;
+  };
+
+  for (let i = 0; i < times; i += 1) {
+    if (!isStillValid()) return false;
+
+    const ok = await speakSinglePhrase(
+      text,
+      lang,
+      rate,
+      expectedAutoToken,
+      expectedSpeechToken,
+    );
+    if (!ok || !isStillValid()) return false;
+
+    const pauseOk = await waitPause(
+      TIMINGS.betweenSpeechItems,
+      expectedAutoToken,
+      expectedSpeechToken,
+    );
+    if (!pauseOk || !isStillValid()) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Озвучивает одну сторону карточки с сохранением прежней скорости и пауз:
+ * 1) Немецкое слово — 2 раза
+ * 2) Русский перевод слова — 1 раз
+ * 3) Немецкое предложение — 2 раза
+ * 4) Русский перевод предложения — 1 раз
  */
 async function speakSideSequence(
   sideData,
@@ -496,60 +541,43 @@ async function speakSideSequence(
 
   const cleanDeSentence = stripHtml(sideData.deSentence);
 
-  const ok1 = await speakSinglePhrase(
+  const ok1 = await speakRepeatedPhrase(
     sideData.de,
     "de-DE",
     SPEECH_RATES.deVerb,
     expectedAutoToken,
     expectedSpeechToken,
+    REPEAT_COUNT,
   );
   if (!ok1 || !isStillValid()) return false;
 
-  const pause1 = await waitPause(
-    TIMINGS.betweenSpeechItems,
-    expectedAutoToken,
-    expectedSpeechToken,
-  );
-  if (!pause1 || !isStillValid()) return false;
-
-  const ok2 = await speakSinglePhrase(
+  const ok2 = await speakRepeatedPhrase(
     sideData.ru,
     "ru-RU",
     SPEECH_RATES.ruVerb,
     expectedAutoToken,
     expectedSpeechToken,
+    1,
   );
   if (!ok2 || !isStillValid()) return false;
 
-  const pause2 = await waitPause(
-    TIMINGS.betweenSpeechItems,
-    expectedAutoToken,
-    expectedSpeechToken,
-  );
-  if (!pause2 || !isStillValid()) return false;
-
-  const ok3 = await speakSinglePhrase(
+  const ok3 = await speakRepeatedPhrase(
     cleanDeSentence,
     "de-DE",
     SPEECH_RATES.deSentence,
     expectedAutoToken,
     expectedSpeechToken,
+    REPEAT_COUNT,
   );
   if (!ok3 || !isStillValid()) return false;
 
-  const pause3 = await waitPause(
-    TIMINGS.betweenSpeechItems,
-    expectedAutoToken,
-    expectedSpeechToken,
-  );
-  if (!pause3 || !isStillValid()) return false;
-
-  const ok4 = await speakSinglePhrase(
+  const ok4 = await speakRepeatedPhrase(
     sideData.ruSentence,
     "ru-RU",
     SPEECH_RATES.ruSentence,
     expectedAutoToken,
     expectedSpeechToken,
+    1,
   );
   if (!ok4 || !isStillValid()) return false;
 
@@ -786,9 +814,9 @@ function getNextAutoCardIndex(activeList, rangeConfig, isFirstStep) {
 /**
  * Основной цикл авторежима:
  * 1) Ставит карточку на лицевую сторону
- * 2) Озвучивает лицевую сторону: слово DE -> перевод RU -> предложение DE -> перевод RU
+ * 2) Озвучивает лицевую сторону (немецкие слово и фраза — по 2 раза, русские — по 1 разу)
  * 3) Переворачивает карточку на обратную сторону
- * 4) Озвучивает обратную сторону: слово DE -> перевод RU -> предложение DE -> перевод RU
+ * 4) Озвучивает обратную сторону (немецкие слово и фраза — по 2 раза, русские — по 1 разу)
  * 5) Переходит к следующей карточке по заданному диапазону и повторяет цикл
  */
 async function runAutoLoop(token) {
@@ -810,7 +838,10 @@ async function runAutoLoop(token) {
     );
     isFirstStep = false;
 
-    if (targetIndex !== currentIndex || (card && card.classList.contains("flipped"))) {
+    if (
+      targetIndex !== currentIndex ||
+      (card && card.classList.contains("flipped"))
+    ) {
       currentIndex = targetIndex;
       renderCard(currentIndex);
     }
