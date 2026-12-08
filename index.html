@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gegensätzliche Verben — Карточки антонимов</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="app-wrapper">
+    <!-- Верхний баннер -->
+    <header class="top-banner">
+      <span class="banner-rays left"></span>
+      <h1>500 wichtige <span class="highlight-yellow">Synonyme</span></h1>
+      <span class="banner-rays right"></span>
+    </header>
+
+    <!-- Панель навигации и счетчик с прямым вводом номера -->
+    <div class="status-bar">
+      <div class="counter-wrapper" id="card-counter">
+        <span id="counter-prefix">Карточка</span>
+        <input
+          type="text"
+          inputmode="numeric"
+          id="card-number-input"
+          class="card-number-input"
+          value="1"
+          aria-label="Номер карточки"
+          title="Введите номер карточки и нажмите Enter"
+        />
+        <span id="counter-suffix">из 219</span>
+      </div>
+      <span class="hint-text" id="hint-text">Нажмите на голубую плашку со словом, чтобы перевернуть карточку ↔</span>
+    </div>
+
+    <!-- Сцена с переворачивающейся карточкой -->
+    <div class="scene">
+      <div class="card" id="flashcard">
+        <div class="card-inner">
+
+          <!-- ЛИЦЕВАЯ СТОРОНА (Слово 1) -->
+          <div class="card-face card-front">
+            <div class="card-header" id="header-front" title="Нажмите, чтобы перевернуть карточку">
+              <span class="level-badge level-a2" id="level-badge-front">A2</span>
+              <div class="de-verb" id="front-de-verb">schreiben</div>
+              <button type="button" class="speak-btn" id="speak-front" title="Озвучить слово, перевод и пример">
+                🔊 <span class="speak-label">DE/RU</span>
+              </button>
+            </div>
+
+            <div class="card-body">
+              <!-- Немецкий блок (сверху) -->
+              <div class="de-section">
+                <p class="de-sentence" id="front-de-sentence">
+                  Ich <span class="verb-red">schreibe</span> das Wort mit einem Bleistift.
+                </p>
+              </div>
+
+              <div class="divider"></div>
+
+              <!-- Русский блок (по центру) -->
+              <div class="ru-section">
+                <div class="ru-verb" id="front-ru-verb">писать</div>
+                <p class="ru-sentence" id="front-ru-sentence">Я пишу слово карандашом.</p>
+              </div>
+
+              <!-- Чекбокс «Сложное слово» внизу карточки -->
+              <div class="hard-word-footer">
+                <div class="hard-word-box" id="hard-box-front">
+                  <span class="hard-word-label">Сложное слово</span>
+                  <input type="checkbox" class="hard-word-checkbox" id="hard-checkbox-front" aria-label="Сложное слово" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ОБРАТНАЯ СТОРОНА (Противоположное слово 2) -->
+          <div class="card-face card-back">
+            <div class="card-header" id="header-back" title="Нажмите, чтобы перевернуть обратно">
+              <span class="level-badge level-a2" id="level-badge-back">A2</span>
+              <div class="de-verb" id="back-de-verb">ausradieren</div>
+              <button type="button" class="speak-btn" id="speak-back" title="Озвучить слово, перевод и пример">
+                🔊 <span class="speak-label">DE/RU</span>
+              </button>
+            </div>
+
+            <div class="card-body">
+              <!-- Немецкий блок (сверху) -->
+              <div class="de-section">
+                <p class="de-sentence" id="back-de-sentence">
+                  Ich <span class="verb-red">radiere</span> das Wort <span class="verb-red">aus</span>.
+                </p>
+              </div>
+
+              <div class="divider"></div>
+
+              <!-- Русский блок (по центру) -->
+              <div class="ru-section">
+                <div class="ru-verb" id="back-ru-verb">стирать (ластиком)</div>
+                <p class="ru-sentence" id="back-ru-sentence">Я стираю слово.</p>
+              </div>
+
+              <!-- Чекбокс «Сложное слово» внизу карточки -->
+              <div class="hard-word-footer">
+                <div class="hard-word-box" id="hard-box-back">
+                  <span class="hard-word-label">Сложное слово</span>
+                  <input type="checkbox" class="hard-word-checkbox" id="hard-checkbox-back" aria-label="Сложное слово" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Кнопки управления -->
+    <div class="controls">
+      <button type="button" class="nav-btn" id="prevBtn">← Предыдущая</button>
+      <button type="button" class="nav-btn random-btn" id="randomBtn">🔀 Случайная</button>
+      <button type="button" class="nav-btn auto-btn" id="autoBtn">▶ Авто</button>
+      <button type="button" class="nav-btn hard-filter-btn" id="hardFilterBtn">★ Сложные (0)</button>
+      <button type="button" class="nav-btn" id="nextBtn">Следующая →</button>
+    </div>
+  </div>
+
+  <script src="Synonyme_db.js"></script>
+  <script src="script.js"></script>
+</body>
+
+</html>
