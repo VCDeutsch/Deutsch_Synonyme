@@ -474,6 +474,68 @@ body {
   color: #ffd43b;
 }
 
+.auto-range-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border: 2.5px solid #083b84;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(8, 59, 132, 0.1);
+}
+
+.auto-range-box[hidden] {
+  display: none;
+}
+
+.auto-range-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #083b84;
+}
+
+.auto-range-input {
+  width: 58px;
+  padding: 5px 6px;
+  border: 1.5px solid #93c5fd;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #062c6e;
+  text-align: center;
+  outline: none;
+}
+
+.auto-range-input:focus {
+  border-color: #083b84;
+  box-shadow: 0 0 0 3px rgba(8, 59, 132, 0.15);
+}
+
+.auto-range-go-btn {
+  padding: 6px 14px;
+  border: 2px solid #083b84;
+  border-radius: 11px;
+  background: #083b84;
+  color: #ffd43b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.15s ease;
+}
+
+.auto-range-go-btn:hover {
+  background: #062c6e;
+  transform: translateY(-1px);
+}
+
 .hard-filter-btn {
   background: #fff4e6;
   border-color: #083b84;

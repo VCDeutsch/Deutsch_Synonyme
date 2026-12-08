@@ -89,6 +89,7 @@ let currentIndex = 0;
 let isAutoPlaying = false;
 let autoToken = 0; // Токен цикла авторежима для мгновенной остановки при переключении
 let speechToken = 0; // Токен текущей последовательности озвучки (кнопка или авторежим)
+let activeAutoRange = null; // Конфигурация диапазона для текущего цикла авторежима
 
 // Получение ссылок на элементы DOM
 const card = document.getElementById("flashcard");
@@ -102,6 +103,11 @@ const levelBadgeFront = document.getElementById("level-badge-front");
 const levelBadgeBack = document.getElementById("level-badge-back");
 const autoBtn = document.getElementById("autoBtn");
 const hardFilterBtn = document.getElementById("hardFilterBtn");
+
+const autoRangeBox = document.getElementById("autoRangeBox");
+const autoStartInput = document.getElementById("autoStartInput");
+const autoEndInput = document.getElementById("autoEndInput");
+const autoStartConfirmBtn = document.getElementById("autoStartConfirmBtn");
 
 const hardBoxFront = document.getElementById("hard-box-front");
 const hardBoxBack = document.getElementById("hard-box-back");
@@ -292,12 +298,30 @@ function updateAutoButton() {
   }
 }
 
+function showAutoRangePanel() {
+  if (!autoRangeBox) return;
+  autoRangeBox.hidden = false;
+  if (autoStartInput) {
+    autoStartInput.focus();
+    autoStartInput.select();
+  }
+}
+
+function hideAutoRangePanel() {
+  if (!autoRangeBox) return;
+  autoRangeBox.hidden = true;
+}
+
 /**
  * Полностью останавливает авторежим; при необходимости отменяет озвучку.
  */
-function stopAutoMode({ cancelSpeech = true } = {}) {
+function stopAutoMode({ cancelSpeech = true, hidePanel = false } = {}) {
   autoToken += 1;
   isAutoPlaying = false;
+  activeAutoRange = null;
+  if (hidePanel) {
+    hideAutoRangePanel();
+  }
   updateAutoButton();
   if (cancelSpeech) {
     stopSpeech();
@@ -306,9 +330,6 @@ function stopAutoMode({ cancelSpeech = true } = {}) {
 
 /**
  * Универсальная пауза на заданное число миллисекунд с проверкой актуальности токенов.
- * @param {number} ms - длительность паузы в мс
- * @param {number|null} expectedAutoToken - если передан, проверяет, не выключен ли авторежим
- * @param {number|null} expectedSpeechToken - если передан, проверяет, не прервана ли озвучка
  */
 function waitPause(ms, expectedAutoToken = null, expectedSpeechToken = null) {
   return new Promise((resolve) => {
@@ -330,7 +351,6 @@ function waitPause(ms, expectedAutoToken = null, expectedSpeechToken = null) {
       resolve(isStillValid());
     }, ms);
 
-    // Каждые 50 мс проверяем, не нажал ли пользователь «Стоп» или навигацию
     const watcher = setInterval(() => {
       if (!isStillValid()) {
         clearTimeout(timer);
@@ -353,13 +373,11 @@ function findVoiceForLang(langCode) {
     const normalizedTarget = langCode.toLowerCase();
     const shortPrefix = normalizedTarget.split("-")[0];
 
-    // Сначала ищем точное совпадение (например, de-DE или ru-RU)
     const exactMatch = voices.find(
       (v) => v.lang && v.lang.toLowerCase() === normalizedTarget,
     );
     if (exactMatch) return exactMatch;
 
-    // Если точного нет — ищем любой голос того же языка (например, de-AT или ru)
     const prefixMatch = voices.find(
       (v) => v.lang && v.lang.toLowerCase().startsWith(shortPrefix),
     );
@@ -412,7 +430,6 @@ function speakSinglePhrase(
       resolve(result);
     };
 
-    // Следим за тем, чтобы при остановке сразу освобождать Promise
     const abortWatcher = setInterval(() => {
       if (!isStillValid()) {
         try {
@@ -439,7 +456,6 @@ function speakSinglePhrase(
       };
 
       utterance.onerror = (event) => {
-        // Если речь была отменена вручную при переключении — это штатная остановка
         if (event && event.error === "interrupted") {
           finish(false);
           return;
@@ -447,7 +463,6 @@ function speakSinglePhrase(
         finish(isStillValid());
       };
 
-      // Небольшой зазор перед speak помогает некоторым браузерам корректно сменить язык голоса
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       finish(false);
@@ -481,7 +496,6 @@ async function speakSideSequence(
 
   const cleanDeSentence = stripHtml(sideData.deSentence);
 
-  // 1. Немецкое слово
   const ok1 = await speakSinglePhrase(
     sideData.de,
     "de-DE",
@@ -491,7 +505,6 @@ async function speakSideSequence(
   );
   if (!ok1 || !isStillValid()) return false;
 
-  // Пауза после немецкого слова
   const pause1 = await waitPause(
     TIMINGS.betweenSpeechItems,
     expectedAutoToken,
@@ -499,7 +512,6 @@ async function speakSideSequence(
   );
   if (!pause1 || !isStillValid()) return false;
 
-  // 2. Русский перевод слова
   const ok2 = await speakSinglePhrase(
     sideData.ru,
     "ru-RU",
@@ -509,7 +521,6 @@ async function speakSideSequence(
   );
   if (!ok2 || !isStillValid()) return false;
 
-  // Пауза после русского перевода слова
   const pause2 = await waitPause(
     TIMINGS.betweenSpeechItems,
     expectedAutoToken,
@@ -517,7 +528,6 @@ async function speakSideSequence(
   );
   if (!pause2 || !isStillValid()) return false;
 
-  // 3. Немецкое предложение
   const ok3 = await speakSinglePhrase(
     cleanDeSentence,
     "de-DE",
@@ -527,7 +537,6 @@ async function speakSideSequence(
   );
   if (!ok3 || !isStillValid()) return false;
 
-  // Пауза после немецкого предложения
   const pause3 = await waitPause(
     TIMINGS.betweenSpeechItems,
     expectedAutoToken,
@@ -535,7 +544,6 @@ async function speakSideSequence(
   );
   if (!pause3 || !isStillValid()) return false;
 
-  // 4. Русский перевод предложения
   const ok4 = await speakSinglePhrase(
     sideData.ruSentence,
     "ru-RU",
@@ -557,12 +565,10 @@ async function triggerManualSideSpeech(sideKey) {
     return;
   }
 
-  // Если работал авторежим — выключаем его, чтобы не конфликтовал с ручной озвучкой
   if (isAutoPlaying) {
-    stopAutoMode({ cancelSpeech: false });
+    stopAutoMode({ cancelSpeech: false, hidePanel: true });
   }
 
-  // Прерываем любую предыдущую озвучку и назначаем новый токен
   stopSpeech();
   const currentSpeechToken = speechToken;
 
@@ -618,7 +624,7 @@ function jumpToInputCard() {
     return;
   }
 
-  stopAutoMode({ cancelSpeech: true });
+  stopAutoMode({ cancelSpeech: true, hidePanel: true });
 
   if (onlyHardMode) {
     const active = getActiveIndices();
@@ -662,6 +668,21 @@ if (cardNumberInput) {
   });
 }
 
+[autoStartInput, autoEndInput].forEach((inp) => {
+  if (!inp) return;
+  inp.addEventListener("input", () => {
+    inp.value = inp.value.replace(/\D+/g, "");
+  });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      launchAutoPlayback();
+    } else if (e.key === "Escape") {
+      hideAutoRangePanel();
+    }
+  });
+});
+
 /**
  * Шаг вперёд (delta = 1) или назад (delta = -1) по активному списку карточек.
  */
@@ -687,44 +708,128 @@ function stepCard(delta) {
 }
 
 /**
+ * Формирует план воспроизведения для авторежима:
+ * - Если оба поля пустые: начинает с текущей карточки до конца списка, затем крутится с первой карточки и дальше по кругу.
+ * - Если указаны «С» и «По» (например, 10 и 13): крутится по карточкам с 10-й по 13-ю включительно.
+ * - Если заполнено только одно поле: подставляет текущую карточку (для «С») или последнюю (для «По»).
+ */
+function buildAutoPlayConfig(activeList) {
+  const total = activeList.length;
+  const currentPosInActive = Math.max(0, activeList.indexOf(currentIndex));
+
+  const rawStart = autoStartInput ? autoStartInput.value.trim() : "";
+  const rawEnd = autoEndInput ? autoEndInput.value.trim() : "";
+
+  const hasStart = rawStart !== "";
+  const hasEnd = rawEnd !== "";
+
+  if (!hasStart && !hasEnd) {
+    return {
+      startPos: 0,
+      endPos: total - 1,
+      initialPos: currentPosInActive,
+      wrapFullDeckAfterFirstPass: true,
+    };
+  }
+
+  let startNum = hasStart ? parseInt(rawStart, 10) : currentPosInActive + 1;
+  let endNum = hasEnd ? parseInt(rawEnd, 10) : total;
+
+  if (Number.isNaN(startNum)) startNum = currentPosInActive + 1;
+  if (Number.isNaN(endNum)) endNum = total;
+
+  let startPos = Math.min(Math.max(startNum, 1), total) - 1;
+  let endPos = Math.min(Math.max(endNum, 1), total) - 1;
+
+  if (startPos > endPos) {
+    const temp = startPos;
+    startPos = endPos;
+    endPos = temp;
+  }
+
+  return {
+    startPos,
+    endPos,
+    initialPos: startPos,
+    wrapFullDeckAfterFirstPass: false,
+  };
+}
+
+function getNextAutoCardIndex(activeList, rangeConfig, isFirstStep) {
+  const total = activeList.length;
+  if (total === 0) return currentIndex;
+
+  if (isFirstStep) {
+    return activeList[rangeConfig.initialPos];
+  }
+
+  const currentPos = activeList.indexOf(currentIndex);
+
+  if (rangeConfig.wrapFullDeckAfterFirstPass) {
+    if (currentPos === -1 || currentPos >= total - 1) {
+      return activeList[0];
+    }
+    return activeList[currentPos + 1];
+  }
+
+  if (
+    currentPos === -1 ||
+    currentPos < rangeConfig.startPos ||
+    currentPos >= rangeConfig.endPos
+  ) {
+    return activeList[rangeConfig.startPos];
+  }
+
+  return activeList[currentPos + 1];
+}
+
+/**
  * Основной цикл авторежима:
  * 1) Ставит карточку на лицевую сторону
  * 2) Озвучивает лицевую сторону: слово DE -> перевод RU -> предложение DE -> перевод RU
  * 3) Переворачивает карточку на обратную сторону
  * 4) Озвучивает обратную сторону: слово DE -> перевод RU -> предложение DE -> перевод RU
- * 5) Переходит к следующей карточке и повторяет цикл
+ * 5) Переходит к следующей карточке по заданному диапазону и повторяет цикл
  */
 async function runAutoLoop(token) {
   const db = getDb();
+  let isFirstStep = true;
 
   while (isAutoPlaying && token === autoToken) {
     const active = getActiveIndices();
     if (active.length === 0) break;
 
-    if (!active.includes(currentIndex)) {
-      currentIndex = active[0];
+    if (!activeAutoRange) {
+      activeAutoRange = buildAutoPlayConfig(active);
+    }
+
+    const targetIndex = getNextAutoCardIndex(
+      active,
+      activeAutoRange,
+      isFirstStep,
+    );
+    isFirstStep = false;
+
+    if (targetIndex !== currentIndex || (card && card.classList.contains("flipped"))) {
+      currentIndex = targetIndex;
       renderCard(currentIndex);
     }
 
     const item = db[currentIndex];
     if (!item) break;
 
-    // Убеждаемся, что начинаем с лицевой стороны
     if (card && card.classList.contains("flipped")) {
       card.classList.remove("flipped");
       const okReset = await waitPause(TIMINGS.afterResetFlip, token, null);
       if (!okReset) return;
     }
 
-    // Озвучиваем лицевую сторону (слово -> перевод слова -> предложение -> перевод предложения)
     const okFront = await speakSideSequence(item.front, token, null);
     if (!okFront) return;
 
-    // Небольшая пауза перед переворотом карточки
     const okBeforeFlip = await waitPause(TIMINGS.beforeFlip, token, null);
     if (!okBeforeFlip) return;
 
-    // Переворачиваем карточку на обратную сторону
     if (card) card.classList.add("flipped");
     const okFlipAnim = await waitPause(TIMINGS.flipAnimation, token, null);
     if (!okFlipAnim) return;
@@ -736,34 +841,20 @@ async function runAutoLoop(token) {
     );
     if (!okAfterFlip) return;
 
-    // Озвучиваем обратную сторону (слово -> перевод слова -> предложение -> перевод предложения)
     const okBack = await speakSideSequence(item.back, token, null);
     if (!okBack) return;
 
-    // Пауза перед переходом к следующей карточке
     const okBeforeNext = await waitPause(TIMINGS.beforeNextCard, token, null);
     if (!okBeforeNext) return;
-
-    const updatedActive = getActiveIndices();
-    if (updatedActive.length === 0) break;
-    const pos = updatedActive.indexOf(currentIndex);
-    const nextPos = pos === -1 ? 0 : (pos + 1) % updatedActive.length;
-    currentIndex = updatedActive[nextPos];
-    renderCard(currentIndex);
   }
 
-  stopAutoMode({ cancelSpeech: false });
+  stopAutoMode({ cancelSpeech: false, hidePanel: false });
 }
 
 /**
- * Включает или выключает режим «Авто».
+ * Запускает цикл автопроигрывания с текущими значениями полей «С» и «По».
  */
-function toggleAutoMode() {
-  if (isAutoPlaying) {
-    stopAutoMode({ cancelSpeech: true });
-    return;
-  }
-
+function launchAutoPlayback() {
   if (!("speechSynthesis" in window)) {
     setStatusNotice("Озвучка недоступна в этом браузере");
     return;
@@ -775,20 +866,40 @@ function toggleAutoMode() {
     setStatusNotice("Сложных слов нет — авторежим запущен по всем карточкам");
   }
 
-  // Сбрасываем любую текущую ручную речь перед стартом авторежима
   stopSpeech();
+  activeAutoRange = null;
   autoToken += 1;
   const currentToken = autoToken;
   isAutoPlaying = true;
+  hideAutoRangePanel();
   updateAutoButton();
   runAutoLoop(currentToken);
+}
+
+/**
+ * По клику на «Авто»: открывает поля ввода диапазона («С» и «По»),
+ * при повторном клике на «Авто» (если панель открыта) запускает проигрывание,
+ * а если авторежим уже идёт — останавливает его.
+ */
+function toggleAutoMode() {
+  if (isAutoPlaying) {
+    stopAutoMode({ cancelSpeech: true, hidePanel: true });
+    return;
+  }
+
+  if (autoRangeBox && !autoRangeBox.hidden) {
+    launchAutoPlayback();
+    return;
+  }
+
+  showAutoRangePanel();
 }
 
 /**
  * Переворачивает карточку вручную при клике на голубую шапку.
  */
 function toggleCardFlip() {
-  stopAutoMode({ cancelSpeech: true });
+  stopAutoMode({ cancelSpeech: true, hidePanel: true });
   stopSpeech();
   if (card) card.classList.toggle("flipped");
 }
@@ -796,6 +907,10 @@ function toggleCardFlip() {
 // Назначение обработчиков событий интерфейса
 if (headerFront) headerFront.addEventListener("click", toggleCardFlip);
 if (headerBack) headerBack.addEventListener("click", toggleCardFlip);
+
+if (autoStartConfirmBtn) {
+  autoStartConfirmBtn.addEventListener("click", launchAutoPlayback);
+}
 
 if (hardBoxFront) {
   hardBoxFront.addEventListener("click", (e) => {
@@ -831,7 +946,6 @@ if (hardCheckboxBack) {
   });
 }
 
-// Кнопки озвучки в правом верхнем углу на лицевой и обратной сторонах
 if (speakFrontBtn) {
   speakFrontBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -848,7 +962,7 @@ if (speakBackBtn) {
 
 if (hardFilterBtn) {
   hardFilterBtn.addEventListener("click", () => {
-    stopAutoMode({ cancelSpeech: true });
+    stopAutoMode({ cancelSpeech: true, hidePanel: true });
     stopSpeech();
 
     if (!onlyHardMode) {
@@ -882,7 +996,7 @@ const randomBtn = document.getElementById("randomBtn");
 
 if (nextBtn) {
   nextBtn.addEventListener("click", () => {
-    stopAutoMode({ cancelSpeech: true });
+    stopAutoMode({ cancelSpeech: true, hidePanel: true });
     stopSpeech();
     stepCard(1);
   });
@@ -890,7 +1004,7 @@ if (nextBtn) {
 
 if (prevBtn) {
   prevBtn.addEventListener("click", () => {
-    stopAutoMode({ cancelSpeech: true });
+    stopAutoMode({ cancelSpeech: true, hidePanel: true });
     stopSpeech();
     stepCard(-1);
   });
@@ -898,7 +1012,7 @@ if (prevBtn) {
 
 if (randomBtn) {
   randomBtn.addEventListener("click", () => {
-    stopAutoMode({ cancelSpeech: true });
+    stopAutoMode({ cancelSpeech: true, hidePanel: true });
     stopSpeech();
     const active = getActiveIndices();
     if (active.length <= 1) return;
@@ -913,7 +1027,6 @@ if (randomBtn) {
   });
 }
 
-// Часть браузеров подгружает список голосов speechSynthesis асинхронно
 if (
   "speechSynthesis" in window &&
   typeof window.speechSynthesis.addEventListener === "function"
@@ -923,7 +1036,6 @@ if (
   });
 }
 
-// Первичная инициализация интерфейса
 updateHardFilterButton();
 updateAutoButton();
 renderCard(currentIndex);
