@@ -174,10 +174,10 @@ const antonymsDatabase = [
       deSentence: "Der Kurs <span class=\"verb-red\">beginnt</span> um 8 Uhr.",
       ruSentence: "Курс начинается в 8 часов.",
     },
-    back: {
+back: {
       de: "anfangen",
       ru: "начинать(ся)",
-      deSentence: "Der Kurs <span class=\"verb-red\">an</span> ; <span class=\"verb-red\">fängt</span> um 8 Uhr an.",
+      deSentence: "Der Kurs <span class=\"verb-red\">fängt</span> um 8 Uhr <span class=\"verb-red\">an</span>.",
       ruSentence: "Курс начинается в 8 часов.",
     },
   },
