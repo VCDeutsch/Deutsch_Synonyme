@@ -7,13 +7,13 @@ const antonymsDatabase = [
       de: "machen",
       ru: "делать",
       deSentence: "Ich <span class=\"verb-red\">mache</span> meine Hausaufgaben.",
-      ruSentence: "Я делаю домашнее задание.",
+      ruSentence: "Я делаю домашние задания.",
     },
     back: {
       de: "erledigen",
       ru: "выполнять / делать",
       deSentence: "Ich <span class=\"verb-red\">erledige</span> meine Hausaufgaben.",
-      ruSentence: "Я выполняю домашнее задание.",
+      ruSentence: "Я выполняю домашние задания.",
     },
   },
   {
