@@ -42,7 +42,7 @@ const antonymsDatabase = [
     back: {
       de: "anschauen",
       ru: "смотреть / просматривать",
-      deSentence: 'Ich <span class="verb-red">an</span> schaue mir den Film an.',
+      deSentence: 'Ich schaue mir den Film <span class="verb-red">an</span>.',
       ruSentence: "Я смотрю фильм.",
     },
   },
